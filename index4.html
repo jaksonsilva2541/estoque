@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Controle de Estoque</title>
+  <style>
+    :root {
+      --primary: #3498db;
+      --success: #2ecc71;
+      --warning: #f39c12;
+      --danger: #e74c3c;
+      --light: #ecf0f1;
+      --dark: #2c3e50;
+      --gray: #95a5a6;
+    }
+    
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    
+    body { 
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+      margin: 0; 
+      background: #f5f7fa; 
+      color: #333;
+      line-height: 1.6;
+    }
+    
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    
+    header {
+      background: var(--primary);
+      color: white;
+      padding: 1rem 0;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    
+    .header-content {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+    
+    h1 {
+      font-size: 1.8rem;
+      margin: 0;
+    }
+    
+    h2 {
+      margin: 25px 0 15px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--primary);
+      color: var(--dark);
+    }
+    
+    .card {
+      background: white;
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+    }
+    
+    .form-group {
+      margin-bottom: 15px;
+    }
+    
+    label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: 600;
+      color: var(--dark);
+    }
+    
+    input, select, button {
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 1rem;
+    }
+    
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+    }
+    
+    .btn {
+      padding: 10px 15px;
+      background: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background 0.3s;
+    }
+    
+    .btn:hover {
+      background: #2980b9;
+    }
+    
+    .btn-success {
+      background: var(--success);
+    }
+    
+    .btn-success:hover {
+      background: #27ae60;
+    }
+    
+    .btn-danger {
+      background: var(--danger);
+    }
+    
+    .btn-danger:hover {
+      background: #c0392b;
+    }
+    
+    .btn-warning {
+      background: var(--warning);
+    }
+    
+    .btn-warning:hover {
+      background: #e67e22;
+    }
+    
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 0.9rem;
+    }
+    
+    .form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+      margin-bottom: 15px;
+    }
+    
+    .form-row .form-group {
+      flex: 1;
+      min-width: 200px;
+    }
+    
+    table { 
+      width: 100%; 
+      border-collapse: collapse; 
+      margin-top: 10px; 
+      background: white;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    
+    th, td { 
+      border: 1px solid #ddd; 
+      padding: 12px; 
+      text-align: left; 
+    }
+    
+    th { 
+      background: var(--light);
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+    }
+    
+    tr:hover {
+      background-color: #f9f9f9;
+    }
+    
+    .verde { background: #e8f5e9; }
+    .laranja { background: #fff3e0; }
+    .vermelho { background: #ffebee; }
+    
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+    
+    .filters .form-group {
+      flex: 1;
+      min-width: 180px;
+    }
+    
+    .actions {
+      display: flex;
+      gap: 10px;
+    }
+    
+    .notification {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      padding: 15px 20px;
+      border-radius: 4px;
+      color: white;
+      background: var(--success);
+      box-shadow: 0 3px 10px rgba(0,0,0,0.2);
+      transform: translateX(100%);
+      opacity: 0;
+      transition: all 0.3s;
+      z-index: 1000;
+    }
+    
+    .notification.show {
+      transform: translateX(0);
+      opacity: 1;
+    }
+    
+    .notification.error {
+      background: var(--danger);
+    }
+    
+    .dashboard {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 20px;
+      margin-bottom: 30px;
+    }
+    
+    .stat-card {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+      text-align: center;
+    }
+    
+    .stat-card h3 {
+      margin: 0 0 10px;
+      color: var(--dark);
+      font-size: 1rem;
+    }
+    
+    .stat-card .value {
+      font-size: 2rem;
+      font-weight: bold;
+      color: var(--primary);
+    }
+    
+    .backup-section {
+      margin-top: 30px;
+      padding-top: 20px;
+      border-top: 1px solid #ddd;
+    }
+    
+    @media (max-width: 768px) {
+      .form-row, .filters {
+        flex-direction: column;
+      }
+      
+      .actions {
+        flex-wrap: wrap;
+      }
+      
+      table {
+        display: block;
+        overflow-x: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-content">
+      <h1>📦 Sistema de Controle de Estoque</h1>
+      <div id="currentDateTime"></div>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="dashboard">
+      <div class="stat-card">
+        <h3>Total de Produtos</h3>
+        <div class="value" id="totalProdutos">0</div>
+      </div>
+      <div class="stat-card">
+        <h3>Itens em Estoque</h3>
+        <div class="value" id="totalItens">0</div>
+      </div>
+      <div class="stat-card">
+        <h3>Produtos Críticos</h3>
+        <div class="value" id="produtosCriticos">0</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Cadastro de Produto</h2>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="nomeProduto">Nome do Produto</label>
+          <input type="text" id="nomeProduto" placeholder="Ex: Caneta Esferográfica">
+        </div>
+        <div class="form-group">
+          <label for="quantidadeProduto">Quantidade Inicial</label>
+          <input type="number" id="quantidadeProduto" min="0" placeholder="0">
+        </div>
+        <div class="form-group">
+          <label for="mediaMensal">Média Mensal</label>
+          <input type="number" id="mediaMensal" min="0" placeholder="0">
+        </div>
+        <div class="form-group">
+          <label for="operadorCadastro">Operador</label>
+          <select id="operadorCadastro">
+            <option value="">--Selecione--</option>
+            <option value="jaime">Jaime</option>
+            <option value="fulano">Fulano</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn btn-success" onclick="cadastrarProduto()">Cadastrar Produto</button>
+    </div>
+
+    <div class="card">
+      <h2>Estoque</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Produto</th>
+            <th>Quantidade</th>
+            <th>Média/mês</th>
+            <th>Seguro (20%)</th>
+            <th>Operador</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="listaProdutos"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Movimentos</h2>
+      <div class="filters">
+        <div class="form-group">
+          <label for="filtroData">Data</label>
+          <input type="date" id="filtroData">
+        </div>
+        <div class="form-group">
+          <label for="filtroProduto">Produto</label>
+          <input type="text" id="filtroProduto" placeholder="Nome do produto">
+        </div>
+        <div class="form-group">
+          <label for="filtroOperador">Operador</label>
+          <select id="filtroOperador">
+            <option value="">--Todos--</option>
+            <option value="jaime">Jaime</option>
+            <option value="fulano">Fulano</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="filtroTipo">Tipo</label>
+          <select id="filtroTipo">
+            <option value="">--Todos--</option>
+            <option value="Cadastro">Cadastro</option>
+            <option value="Entrada">Entrada</option>
+            <option value="Saída">Saída</option>
+            <option value="Exclusão">Exclusão</option>
+            <option value="Edição">Edição</option>
+          </select>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn" onclick="aplicarFiltro()">Filtrar</button>
+        <button class="btn" onclick="limparFiltros()">Limpar Filtros</button>
+        <button class="btn btn-warning" onclick="gerarPDF()">Exportar PDF</button>
+      </div>
+      
+      <table>
+        <thead>
+          <tr>
+            <th>Data/Hora</th>
+            <th>Produto</th>
+            <th>Tipo</th>
+            <th>Quantidade</th>
+            <th>Solicitante/Fornecedor</th>
+            <th>Operador</th>
+          </tr>
+        </thead>
+        <tbody id="listaMovimentos"></tbody>
+      </table>
+    </div>
+
+    <div class="card backup-section">
+      <h2>Backup de Dados</h2>
+      <p>Faça backup ou restaure os dados do sistema</p>
+      <div class="actions">
+        <button class="btn" onclick="fazerBackup()">Fazer Backup</button>
+        <button class="btn btn-warning" onclick="restaurarBackup()">Restaurar Backup</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="notification" class="notification"></div>
+
+  <input type="file" id="backupFile" accept=".json" style="display: none;">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+<script>
+  let db;
+  let movimentosFiltrados = [];
+  const operadoresSenha = { jaime: "9197", fulano: "1234" };
+
+  // Atualizar data e hora em tempo real
+  function atualizarDataHora() {
+    const agora = new Date();
+    const options = { 
+      weekday: 'long', 
+      year: 'numeric', 
+      month: 'long', 
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    };
+    document.getElementById('currentDateTime').textContent = agora.toLocaleDateString('pt-BR', options);
+  }
+  setInterval(atualizarDataHora, 1000);
+  atualizarDataHora();
+
+  // Mostrar notificação
+  function showNotification(message, isError = false) {
+    const notification = document.getElementById('notification');
+    notification.textContent = message;
+    notification.className = isError ? 'notification error' : 'notification';
+    notification.classList.add('show');
+    
+    setTimeout(() => {
+      notification.classList.remove('show');
+    }, 3000);
+  }
+
+  // Inicializar DB
+  const request = indexedDB.open("estoqueDB", 2);
+  request.onupgradeneeded = e => {
+    db = e.target.result;
+    if (!db.objectStoreNames.contains("produtos")) {
+      db.createObjectStore("produtos", { keyPath: "id", autoIncrement: true });
+    }
+    if (!db.objectStoreNames.contains("movimentos")) {
+      db.createObjectStore("movimentos", { keyPath: "id", autoIncrement: true });
+    }
+  };
+  
+  request.onsuccess = e => { 
+    db = e.target.result; 
+    listar(); 
+    listarMovimentos();
+    atualizarDashboard();
+  };
+  
+  request.onerror = e => {
+    showNotification("Erro ao abrir o banco de dados", true);
+  };
+
+  // Atualizar dashboard
+  function atualizarDashboard() {
+    const tx = db.transaction("produtos", "readonly");
+    tx.objectStore("produtos").getAll().onsuccess = e => {
+      const produtos = e.target.result;
+      let totalItens = 0;
+      let produtosCriticos = 0;
+      
+      produtos.forEach(produto => {
+        totalItens += produto.quantidade;
+        if (produto.quantidade <= produto.seguro) {
+          produtosCriticos++;
+        }
+      });
+      
+      document.getElementById("totalProdutos").textContent = produtos.length;
+      document.getElementById("totalItens").textContent = totalItens;
+      document.getElementById("produtosCriticos").textContent = produtosCriticos;
+    };
+  }
+
+  // Cadastro de produto
+  function cadastrarProduto() {
+    const nome = document.getElementById("nomeProduto").value.trim();
+    const qtd = parseInt(document.getElementById("quantidadeProduto").value) || 0;
+    const media = parseInt(document.getElementById("mediaMensal").value) || 0;
+    const operador = document.getElementById("operadorCadastro").value;
+
+    if (!nome) {
+      showNotification("❌ Informe o nome do produto!", true);
+      document.getElementById("nomeProduto").focus();
+      return;
+    }
+    
+    if (qtd < 0) {
+      showNotification("❌ A quantidade não pode ser negativa!", true);
+      document.getElementById("quantidadeProduto").focus();
+      return;
+    }
+    
+    if (media < 0) {
+      showNotification("❌ A média mensal não pode ser negativa!", true);
+      document.getElementById("mediaMensal").focus();
+      return;
+    }
+    
+    if (!operador) {
+      showNotification("❌ Selecione um operador!", true);
+      document.getElementById("operadorCadastro").focus();
+      return;
+    }
+
+    const tx = db.transaction("produtos", "readonly");
+    tx.objectStore("produtos").getAll().onsuccess = e => {
+      if (e.target.result.some(p => p.nome.toLowerCase() === nome.toLowerCase())) {
+        showNotification("❌ Produto já cadastrado!", true);
+        return;
+      }
+      
+      const seguro = Math.ceil(media * 0.2);
+      const tx2 = db.transaction(["produtos","movimentos"], "readwrite");
+      tx2.objectStore("produtos").add({ nome, quantidade: qtd, mediaMensal: media, seguro, operador });
+      tx2.objectStore("movimentos").add({
+        data: new Date().toLocaleString("pt-BR"),
+        produto: nome,
+        tipo: "Cadastro",
+        quantidade: qtd,
+        operador,
+        extra: "-"
+      });
+      
+      tx2.oncomplete = () => { 
+        listar(); 
+        listarMovimentos(); 
+        limparCampos();
+        atualizarDashboard();
+        showNotification("✅ Produto cadastrado com sucesso!");
+      };
+      
+      tx2.onerror = () => {
+        showNotification("❌ Erro ao cadastrar produto!", true);
+      };
+    };
+  }
+
+  function limparCampos() {
+    document.getElementById("nomeProduto").value = "";
+    document.getElementById("quantidadeProduto").value = "";
+    document.getElementById("mediaMensal").value = "";
+    document.getElementById("operadorCadastro").value = "";
+  }
+
+  // Listagem de produtos
+  function listar() {
+    const tbody = document.getElementById("listaProdutos");
+    tbody.innerHTML = "";
+    const tx = db.transaction("produtos", "readonly");
+    tx.objectStore("produtos").getAll().onsuccess = e => {
+      e.target.result.forEach(produto => {
+        const tr = document.createElement("tr");
+        const classe = produto.quantidade <= produto.seguro
+          ? "vermelho"
+          : produto.quantidade <= produto.seguro * 2
+            ? "laranja"
+            : "verde";
+
+        tr.innerHTML = `
+          <td>${produto.id}</td>
+          <td ondblclick="editarCelula(this,'nome',${produto.id},'${produto.nome}')">${produto.nome}</td>
+          <td class="${classe}" ondblclick="editarCelula(this,'quantidade',${produto.id},${produto.quantidade})">${produto.quantidade}</td>
+          <td ondblclick="editarCelula(this,'mediaMensal',${produto.id},${produto.mediaMensal})">${produto.mediaMensal}</td>
+          <td>${produto.seguro}</td>
+          <td ondblclick="editarCelula(this,'operador',${produto.id},'${produto.operador}')">${produto.operador}</td>
+          <td>
+            <button class="btn btn-success btn-sm" onclick="movimentar(${produto.id},'entrada')">➕ Entrada</button>
+            <button class="btn btn-danger btn-sm" onclick="movimentar(${produto.id},'saida')">➖ Saída</button>
+            <button class="btn btn-warning btn-sm" onclick="excluirProduto(${produto.id})">🗑️ Excluir</button>
+          </td>`;
+        tbody.appendChild(tr);
+      });
+    };
+  }
+
+  // Listagem de movimentos
+  function listarMovimentos() {
+    const tbody = document.getElementById("listaMovimentos");
+    tbody.innerHTML = "";
+    const tx = db.transaction("movimentos", "readonly");
+    tx.objectStore("movimentos").getAll().onsuccess = e => {
+      movimentosFiltrados = e.target.result;
+      movimentosFiltrados.slice().reverse().forEach(mov => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${mov.data}</td>
+          <td>${mov.produto}</td>
+          <td>${mov.tipo}</td>
+          <td>${mov.quantidade}</td>
+          <td>${mov.extra || "-"}</td>
+          <td>${mov.operador}</td>`;
+        tbody.appendChild(tr);
+      });
+    };
+  }
+
+  // Movimentação de estoque
+  function movimentar(id, tipo) {
+    const qtd = parseInt(prompt("Quantidade:"));
+    if (isNaN(qtd) || qtd <= 0) {
+      showNotification("❌ Informe uma quantidade válida!", true);
+      return;
+    }
+    
+    const operador = prompt("Operador (jaime/fulano):");
+    if (!operador || !operadoresSenha[operador]) {
+      showNotification("❌ Operador inválido!", true);
+      return;
+    }
+    
+    const senha = prompt("Senha:");
+    if (senha !== operadoresSenha[operador]) { 
+      showNotification("❌ Senha incorreta!", true); 
+      return; 
+    }
+
+    let extra = "-";
+    if (tipo === "entrada") {
+      extra = prompt("Responsável/Fornecedor:");
+    } else if (tipo === "saida") {
+      extra = prompt("Solicitante:");
+    }
+
+    const tx = db.transaction(["produtos","movimentos"], "readwrite");
+    const store = tx.objectStore("produtos");
+    store.get(id).onsuccess = e => {
+      const produto = e.target.result;
+      if (tipo === "entrada") produto.quantidade += qtd;
+      else if (tipo === "saida") {
+        if (produto.quantidade < qtd) { 
+          showNotification("❌ Estoque insuficiente!", true); 
+          return; 
+        }
+        produto.quantidade -= qtd;
+      }
+      store.put(produto);
+      tx.objectStore("movimentos").add({
+        data: new Date().toLocaleString("pt-BR"),
+        produto: produto.nome,
+        tipo: tipo === "entrada" ? "Entrada" : "Saída",
+        quantidade: qtd,
+        operador,
+        extra
+      });
+    };
+    tx.oncomplete = () => { 
+      listar(); 
+      listarMovimentos(); 
+      atualizarDashboard();
+      showNotification(`✅ ${tipo === 'entrada' ? 'Entrada' : 'Saída'} registrada com sucesso!`);
+    };
+    tx.onerror = () => {
+      showNotification("❌ Erro ao registrar movimentação!", true);
+    };
+  }
+
+  // Excluir produto
+  function excluirProduto(id) {
+    if (!confirm("Tem certeza que deseja excluir este produto?")) return;
+    
+    const tx = db.transaction(["produtos","movimentos"], "readwrite");
+    const store = tx.objectStore("produtos");
+    store.get(id).onsuccess = e => {
+      const produto = e.target.result;
+      tx.objectStore("movimentos").add({
+        data: new Date().toLocaleString("pt-BR"),
+        produto: produto.nome,
+        tipo: "Exclusão",
+        quantidade: "-",
+        operador: produto.operador,
+        extra: "-"
+      });
+    };
+    store.delete(id);
+    tx.oncomplete = () => { 
+      listar(); 
+      listarMovimentos(); 
+      atualizarDashboard();
+      showNotification("✅ Produto excluído com sucesso!");
+    };
+    tx.onerror = () => {
+      showNotification("❌ Erro ao excluir produto!", true);
+    };
+  }
+
+  // Edição de célula
+  function editarCelula(td, campo, id, valorAntigo) {
+    const input = document.createElement("input");
+    input.type = (campo === "quantidade" || campo === "mediaMensal") ? "number" : "text";
+    input.value = valorAntigo;
+    input.style.width = "100%";
+    input.style.padding = "5px";
+    td.innerHTML = "";
+    td.appendChild(input);
+    input.focus();
+
+    input.addEventListener("blur", () => autenticarEdicao(td, campo, id, valorAntigo, input.value));
+    input.addEventListener("keydown", e => { if (e.key === "Enter") input.blur(); });
+  }
+
+  function autenticarEdicao(td, campo, id, valorAntigo, novoValor) {
+    if (novoValor == valorAntigo) { td.innerHTML = valorAntigo; return; }
+
+    const operador = prompt("Operador (jaime/fulano):");
+    if (!operador || !operadoresSenha[operador]) { 
+      showNotification("❌ Operador inválido!", true); 
+      td.innerHTML = valorAntigo; 
+      return; 
+    }
+
+    const senha = prompt(`Senha do operador ${operador}:`);
+    if (senha !== operadoresSenha[operador]) { 
+      showNotification("❌ Senha incorreta!", true); 
+      td.innerHTML = valorAntigo; 
+      return; 
+    }
+
+    salvarEdicao(td, campo, id, novoValor, operador);
+  }
+
+  function salvarEdicao(td, campo, id, novoValor, operador) {
+    const tx = db.transaction(["produtos","movimentos"], "readwrite");
+    const store = tx.objectStore("produtos");
+    store.get(id).onsuccess = e => {
+      const produto = e.target.result;
+      const valorAntigo = produto[campo];
+      
+      // Validações específicas
+      if (campo === "quantidade" && (novoValor < 0 || isNaN(novoValor))) {
+        showNotification("❌ Quantidade inválida!", true);
+        td.innerHTML = valorAntigo;
+        return;
+      }
+      
+      if (campo === "mediaMensal" && (novoValor < 0 || isNaN(novoValor))) {
+        showNotification("❌ Média mensal inválida!", true);
+        td.innerHTML = valorAntigo;
+        return;
+      }
+      
+      if (campo === "quantidade" || campo === "mediaMensal") {
+        produto[campo] = parseInt(novoValor) || 0;
+      } else {
+        produto[campo] = novoValor.trim();
+      }
+      
+      if (campo === "mediaMensal") produto.seguro = Math.ceil(produto.mediaMensal * 0.2);
+      produto.operador = operador;
+      store.put(produto);
+      
+      tx.objectStore("movimentos").add({
+        data: new Date().toLocaleString("pt-BR"),
+        produto: produto.nome,
+        tipo: "Edição",
+        quantidade: campo === "quantidade" ? novoValor : "-",
+        operador,
+        extra: `${campo}: ${valorAntigo} → ${novoValor}`
+      });
+    };
+    tx.oncomplete = () => {
+      listar();
+      atualizarDashboard();
+      showNotification("✅ Alteração salva com sucesso!");
+    };
+    tx.onerror = () => {
+      showNotification("❌ Erro ao salvar alteração!", true);
+    };
+  }
+
+  // Filtros
+  function aplicarFiltro() {
+    const dataFiltro = document.getElementById("filtroData").value;
+    const produtoFiltro = document.getElementById("filtroProduto").value.toLowerCase();
+    const operadorFiltro = document.getElementById("filtroOperador").value.toLowerCase();
+    const tipoFiltro = document.getElementById("filtroTipo").value;
+
+    const tbody = document.getElementById("listaMovimentos");
+    tbody.innerHTML = "";
+
+    const tx = db.transaction("movimentos", "readonly");
+    tx.objectStore("movimentos").getAll().onsuccess = e => {
+      movimentosFiltrados = e.target.result.filter(mov => {
+        const dataOk = !dataFiltro || mov.data.startsWith(dataFiltro.split("-").reverse().join("/"));
+        const produtoOk = !produtoFiltro || mov.produto.toLowerCase().includes(produtoFiltro);
+        const operadorOk = !operadorFiltro || mov.operador.toLowerCase().includes(operadorFiltro);
+        const tipoOk = !tipoFiltro || mov.tipo === tipoFiltro;
+        return dataOk && produtoOk && operadorOk && tipoOk;
+      });
+
+      movimentosFiltrados.slice().reverse().forEach(mov => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${mov.data}</td>
+          <td>${mov.produto}</td>
+          <td>${mov.tipo}</td>
+          <td>${mov.quantidade}</td>
+          <td>${mov.extra || "-"}</td>
+          <td>${mov.operador}</td>`;
+        tbody.appendChild(tr);
+      });
+      
+      showNotification(`Filtro aplicado: ${movimentosFiltrados.length} movimento(s) encontrado(s)`);
+    };
+  }
+  
+  function limparFiltros() {
+    document.getElementById("filtroData").value = "";
+    document.getElementById("filtroProduto").value = "";
+    document.getElementById("filtroOperador").value = "";
+    document.getElementById("filtroTipo").value = "";
+    listarMovimentos();
+    showNotification("Filtros limpos");
+  }
+
+  // Exportar PDF
+  function gerarPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+
+    // Título do relatório
+    doc.setFontSize(16);
+    doc.setTextColor(40, 40, 40);
+    doc.text("Relatório de Estoque e Movimentos", 14, 20);
+    
+    // Data de geração
+    doc.setFontSize(12);
+    doc.setTextColor(100, 100, 100);
+    doc.text(`Gerado em: ${new Date().toLocaleString('pt-BR')}`, 14, 30);
+
+    // Adicionar tabela de produtos
+    doc.setFontSize(14);
+    doc.setTextColor(40, 40, 40);
+    doc.text("Produtos em Estoque", 14, 45);
+    
+    const tx = db.transaction("produtos", "readonly");
+    tx.objectStore("produtos").getAll().onsuccess = e => {
+      const produtos = e.target.result;
+      
+      // Preparar dados para a tabela
+      const produtosData = produtos.map(produto => [
+        produto.id,
+        produto.nome,
+        produto.quantidade,
+        produto.mediaMensal,
+        produto.seguro,
+        produto.operador
+      ]);
+      
+      // Adicionar tabela de produtos
+      doc.autoTable({
+        head: [["ID", "Produto", "Quantidade", "Média/mês", "Seguro (20%)", "Operador"]],
+        body: produtosData,
+        startY: 50,
+        theme: "grid",
+        styles: { fontSize: 10 },
+        headStyles: { fillColor: [52, 152, 219] }
+      });
+      
+      // Adicionar tabela de movimentos
+      let finalY = doc.lastAutoTable.finalY + 20;
+      doc.setFontSize(14);
+      doc.setTextColor(40, 40, 40);
+      doc.text("Movimentos de Estoque", 14, finalY);
+      
+      // Preparar dados para a tabela de movimentos
+      const movimentosData = movimentosFiltrados.map(mov => [
+        mov.data,
+        mov.produto,
+        mov.tipo,
+        mov.quantidade,
+        mov.extra || "-",
+        mov.operador
+      ]);
+      
+      // Adicionar tabela de movimentos
+      doc.autoTable({
+        head: [["Data/Hora", "Produto", "Tipo", "Quantidade", "Solicitante/Fornecedor", "Operador"]],
+        body: movimentosData,
+        startY: finalY + 10,
+        theme: "grid",
+        styles: { fontSize: 9 },
+        headStyles: { fillColor: [52, 152, 219] }
+      });
+      
+      // Adicionar seção de assinaturas e opções
+      finalY = doc.lastAutoTable.finalY + 20;
+      
+      // Opções de tipo de movimento
+      doc.setFontSize(12);
+      doc.text("Tipo de Movimento:", 14, finalY);
+      doc.rect(75, finalY - 4, 5, 5); // Checkbox Retirada
+      doc.text("Retirada", 85, finalY);
+      doc.rect(110, finalY - 4, 5, 5); // Checkbox Entrada
+      doc.text("Entrada", 120, finalY);
+      doc.rect(145, finalY - 4, 5, 5); // Checkbox Cadastro
+      doc.text("Cadastro", 155, finalY);
+      
+      // Assinaturas
+      finalY += 20;
+      doc.line(20, finalY, 90, finalY);   // Linha para assinatura do Solicitante/Fornecedor
+      doc.line(120, finalY, 190, finalY); // Linha para assinatura do Operador
+
+      // Texto das assinaturas
+      doc.setFontSize(10);
+      doc.text("Solicitante/Fornecedor", 25, finalY + 7);
+      doc.text("Operador", 145, finalY + 7);
+
+      // Salvar o PDF
+      doc.save(`relatorio_estoque_${new Date().toISOString().slice(0,10)}.pdf`);
+      showNotification("✅ PDF gerado com sucesso!");
+    };
+  }
+
+  // Backup de dados
+  function fazerBackup() {
+    const transaction = db.transaction(["produtos", "movimentos"], "readonly");
+    const backupData = {
+      produtos: [],
+      movimentos: [],
+      dataBackup: new Date().toISOString()
+    };
+    
+    transaction.objectStore("produtos").getAll().onsuccess = e => {
+      backupData.produtos = e.target.result;
+    };
+    
+    transaction.objectStore("movimentos").getAll().onsuccess = e => {
+      backupData.movimentos = e.target.result;
+      
+      // Criar e baixar o arquivo de backup
+      const dataStr = JSON.stringify(backupData);
+      const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+      
+      const exportFileDefaultName = `backup_estoque_${new Date().toISOString().slice(0,10)}.json`;
+      
+      const linkElement = document.createElement('a');
+      linkElement.setAttribute('href', dataUri);
+      linkElement.setAttribute('download', exportFileDefaultName);
+      linkElement.click();
+      
+      showNotification("✅ Backup realizado com sucesso!");
+    };
+  }
+  
+  function restaurarBackup() {
+    if (!confirm("ATENÇÃO: Restaurar um backup substituirá todos os dados atuais. Deseja continuar?")) {
+      return;
+    }
+    
+    document.getElementById('backupFile').click();
+  }
+  
+  // Configurar o listener para o input de arquivo
+  document.getElementById('backupFile').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const backupData = JSON.parse(e.target.result);
+        
+        if (!backupData.produtos || !backupData.movimentos) {
+          throw new Error("Formato de arquivo inválido");
+        }
+        
+        // Limpar as bases atuais
+        const transaction = db.transaction(["produtos", "movimentos"], "readwrite");
+        
+        transaction.objectStore("produtos").clear();
+        transaction.objectStore("movimentos").clear();
+        
+        // Restaurar os dados do backup
+        backupData.produtos.forEach(produto => {
+          transaction.objectStore("produtos").add(produto);
+        });
+        
+        backupData.movimentos.forEach(movimento => {
+          transaction.objectStore("movimentos").add(movimento);
+        });
+        
+        transaction.oncomplete = function() {
+          listar();
+          listarMovimentos();
+          atualizarDashboard();
+          showNotification("✅ Backup restaurado com sucesso!");
+        };
+        
+        transaction.onerror = function() {
+          showNotification("❌ Erro ao restaurar backup!", true);
+        };
+        
+      } catch (error) {
+        showNotification("❌ Erro ao processar arquivo de backup!", true);
+        console.error(error);
+      }
+    };
+    reader.readAsText(file);
+  });
+</script>
+</body>
+</html>
