@@ -9,6 +9,7 @@
     input, button, select { margin: 5px; padding: 5px; }
     table { border-collapse: collapse; width: 100%; margin-top: 20px; }
     th, td { border: 1px solid #ccc; padding: 8px; text-align: center; }
+    td.editavel { cursor: pointer; }
     button.excluir { background: #e53935; color: #fff; border: none; padding: 4px 8px; cursor: pointer; border-radius: 5px; }
     button.excluir:hover { background: #b71c1c; }
     .verde { background: #c8e6c9; color: #256029; font-weight: bold; }
@@ -80,7 +81,7 @@
 
   <script>
     let db;
-    const request = indexedDB.open("EstoqueDB", 6);
+    const request = indexedDB.open("EstoqueDB", 8);
 
     request.onupgradeneeded = e => {
       db = e.target.result;
@@ -99,7 +100,13 @@
       listarHistorico();
     };
 
-    // Cadastro de Produto (impede duplicados)
+    // Operadores autorizados
+    const operadoresSenha = {
+      "jaime": "9197",
+      "fulano": "1234"
+    };
+
+    // Cadastro de Produto
     document.getElementById("cadastroProdutoForm").addEventListener("submit", e => {
       e.preventDefault();
       const nome = document.getElementById("nomeProduto").value.trim();
@@ -211,7 +218,83 @@
       }
     }
 
-    // Atualizar Selects
+    // Editar célula com duplo clique
+    function editarCelula(td, campo, id, valorAntigo) {
+      const input = document.createElement("input");
+      input.type = (campo === "quantidade" || campo === "mediaMensal") ? "number" : "text";
+      input.value = valorAntigo;
+      input.style.width = "90%";
+
+      td.innerHTML = "";
+      td.appendChild(input);
+      input.focus();
+
+      input.addEventListener("blur", () => autenticarEdicao(td, campo, id, valorAntigo, input.value));
+      input.addEventListener("keydown", e => {
+        if (e.key === "Enter") input.blur();
+      });
+    }
+
+    // Autenticação
+    function autenticarEdicao(td, campo, id, valorAntigo, novoValor) {
+      if (novoValor === valorAntigo) {
+        td.innerHTML = valorAntigo;
+        return;
+      }
+
+      const operador = prompt("Digite o nome do operador para confirmar:");
+      if (!operador || !operadoresSenha[operador.toLowerCase()]) {
+        alert("❌ Operador não autorizado!");
+        td.innerHTML = valorAntigo;
+        return;
+      }
+
+      const senha = prompt(`Digite a senha do operador ${operador}:`);
+      if (senha !== operadoresSenha[operador.toLowerCase()]) {
+        alert("❌ Senha incorreta!");
+        td.innerHTML = valorAntigo;
+        return;
+      }
+
+      salvarEdicao(td, campo, id, novoValor, operador);
+    }
+
+    // Salvar edição
+    function salvarEdicao(td, campo, id, novoValor, operador) {
+      const tx = db.transaction(["produtos", "movimentos"], "readwrite");
+      const store = tx.objectStore("produtos");
+      const req = store.get(id);
+
+      req.onsuccess = () => {
+        const produto = req.result;
+        const valorAntigo = produto[campo];
+
+        if (campo === "quantidade" || campo === "mediaMensal") {
+          produto[campo] = parseInt(novoValor) || 0;
+        } else {
+          produto[campo] = novoValor.trim();
+        }
+
+        if (campo === "mediaMensal") {
+          produto.seguro = produto.mediaMensal * 0.2;
+        }
+
+        produto.operador = operador;
+        store.put(produto);
+
+        tx.objectStore("movimentos").add({
+          data: new Date().toLocaleString("pt-BR"),
+          produto: produto.nome,
+          tipo: "Edição",
+          quantidade: campo === "quantidade" ? novoValor : "-",
+          operador: operador + ` (editou ${campo}: ${valorAntigo} → ${novoValor})`
+        });
+      };
+
+      tx.oncomplete = () => listar();
+    }
+
+    // Atualizar selects
     function atualizarSelects() {
       const entradaSelect = document.getElementById("entradaProduto");
       const saidaSelect = document.getElementById("saidaProduto");
@@ -252,12 +335,12 @@
           tbody.innerHTML += `
             <tr>
               <td>${p.id}</td>
-              <td>${p.nome}</td>
-              <td class="${classe}">${p.quantidade}</td>
-              <td>${p.mediaMensal}</td>
+              <td class="editavel" ondblclick="editarCelula(this, 'nome', ${p.id}, '${p.nome}')">${p.nome}</td>
+              <td class="editavel ${classe}" ondblclick="editarCelula(this, 'quantidade', ${p.id}, '${p.quantidade}')">${p.quantidade}</td>
+              <td class="editavel" ondblclick="editarCelula(this, 'mediaMensal', ${p.id}, '${p.mediaMensal}')">${p.mediaMensal}</td>
               <td>${p.seguro}</td>
               <td>${p.ultima}</td>
-              <td>${p.operador}</td>
+              <td class="editavel" ondblclick="editarCelula(this, 'operador', ${p.id}, '${p.operador}')">${p.operador}</td>
               <td><button class="excluir" onclick="excluirProduto(${p.id})">Excluir</button></td>
             </tr>`;
           cursor.continue();
