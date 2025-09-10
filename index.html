@@ -18,6 +18,7 @@
   <h2>Cadastro de Produto</h2>
   <form id="cadastroProdutoForm">
     <input type="text" id="nomeProduto" placeholder="Nome do Produto" required>
+    <input type="number" id="mediaMensal" placeholder="Qtd média/mês" required>
     <button type="submit">Cadastrar Produto</button>
   </form>
 
@@ -47,6 +48,7 @@
         <th>ID</th>
         <th>Produto</th>
         <th>Quantidade</th>
+        <th>Média/mês</th>
         <th>Seguro (20%)</th>
         <th>Última Movimentação</th>
         <th>Operador</th>
@@ -57,7 +59,7 @@
 
   <script>
     let db;
-    const request = indexedDB.open("EstoqueDB", 2);
+    const request = indexedDB.open("EstoqueDB", 3);
 
     request.onupgradeneeded = e => {
       db = e.target.result;
@@ -76,8 +78,18 @@
     document.getElementById("cadastroProdutoForm").addEventListener("submit", e => {
       e.preventDefault();
       const nome = document.getElementById("nomeProduto").value;
+      const mediaMensal = parseInt(document.getElementById("mediaMensal").value);
+      const seguro = mediaMensal * 0.2;
+
       const tx = db.transaction("produtos", "readwrite");
-      tx.objectStore("produtos").add({ nome, quantidade: 0, seguro: 0, ultima: "-", operador: "-" });
+      tx.objectStore("produtos").add({ 
+        nome, 
+        quantidade: 0, 
+        mediaMensal, 
+        seguro, 
+        ultima: "-", 
+        operador: "-" 
+      });
       tx.oncomplete = () => {
         atualizarSelects();
         listar();
@@ -99,7 +111,7 @@
       req.onsuccess = () => {
         const produto = req.result;
         produto.quantidade += qtd;
-        produto.seguro = produto.quantidade * 0.2;
+        produto.seguro = produto.mediaMensal * 0.2; // seguro fixo baseado na média
         produto.ultima = new Date().toLocaleString("pt-BR");
         produto.operador = operador;
         store.put(produto);
@@ -121,8 +133,8 @@
 
       req.onsuccess = () => {
         const produto = req.result;
-        produto.quantidade = Math.max(0, produto.quantidade - qtd); // nunca negativo
-        produto.seguro = produto.quantidade * 0.2;
+        produto.quantidade = Math.max(0, produto.quantidade - qtd);
+        produto.seguro = produto.mediaMensal * 0.2; // seguro fixo baseado na média
         produto.ultima = new Date().toLocaleString("pt-BR");
         produto.operador = operador;
         store.put(produto);
@@ -166,6 +178,7 @@
               <td>${p.id}</td>
               <td>${p.nome}</td>
               <td>${p.quantidade}</td>
+              <td>${p.mediaMensal}</td>
               <td>${p.seguro}</td>
               <td>${p.ultima}</td>
               <td>${p.operador}</td>
