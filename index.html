@@ -9,6 +9,8 @@
     input, button, select { margin: 5px; padding: 5px; }
     table { border-collapse: collapse; width: 100%; margin-top: 20px; }
     th, td { border: 1px solid #ccc; padding: 8px; text-align: center; }
+    button.excluir { background: #e53935; color: #fff; border: none; padding: 4px 8px; cursor: pointer; border-radius: 5px; }
+    button.excluir:hover { background: #b71c1c; }
     .verde { background: #c8e6c9; color: #256029; font-weight: bold; }
     .laranja { background: #ffe0b2; color: #e65100; font-weight: bold; }
     .vermelho { background: #ffcdd2; color: #b71c1c; font-weight: bold; }
@@ -55,6 +57,7 @@
         <th>Seguro (20%)</th>
         <th>Última Movimentação</th>
         <th>Operador</th>
+        <th>Ações</th>
       </tr>
     </thead>
     <tbody id="lista"></tbody>
@@ -77,7 +80,7 @@
 
   <script>
     let db;
-    const request = indexedDB.open("EstoqueDB", 5);
+    const request = indexedDB.open("EstoqueDB", 6);
 
     request.onupgradeneeded = e => {
       db = e.target.result;
@@ -96,26 +99,44 @@
       listarHistorico();
     };
 
-    // Cadastro de Produto
+    // Cadastro de Produto (impede duplicados)
     document.getElementById("cadastroProdutoForm").addEventListener("submit", e => {
       e.preventDefault();
-      const nome = document.getElementById("nomeProduto").value;
+      const nome = document.getElementById("nomeProduto").value.trim();
       const mediaMensal = parseInt(document.getElementById("mediaMensal").value);
       const seguro = mediaMensal * 0.2;
 
-      const tx = db.transaction("produtos", "readwrite");
-      tx.objectStore("produtos").add({ 
-        nome, 
-        quantidade: 0, 
-        mediaMensal, 
-        seguro, 
-        ultima: "-", 
-        operador: "-" 
-      });
-      tx.oncomplete = () => {
-        atualizarSelects();
-        listar();
-        e.target.reset();
+      const tx = db.transaction("produtos", "readonly");
+      const store = tx.objectStore("produtos");
+      let duplicado = false;
+
+      store.openCursor().onsuccess = ev => {
+        const cursor = ev.target.result;
+        if (cursor) {
+          if (cursor.value.nome.toLowerCase() === nome.toLowerCase()) {
+            duplicado = true;
+          }
+          cursor.continue();
+        } else {
+          if (duplicado) {
+            alert("⚠️ Produto já cadastrado!");
+          } else {
+            const tx2 = db.transaction("produtos", "readwrite");
+            tx2.objectStore("produtos").add({ 
+              nome, 
+              quantidade: 0, 
+              mediaMensal, 
+              seguro, 
+              ultima: "-", 
+              operador: "-" 
+            });
+            tx2.oncomplete = () => {
+              atualizarSelects();
+              listar();
+              e.target.reset();
+            };
+          }
+        }
       };
     });
 
@@ -138,7 +159,6 @@
         produto.operador = operador;
         store.put(produto);
 
-        // salva no histórico
         tx.objectStore("movimentos").add({
           data: produto.ultima,
           produto: produto.nome,
@@ -170,7 +190,6 @@
         produto.operador = operador;
         store.put(produto);
 
-        // salva no histórico
         tx.objectStore("movimentos").add({
           data: produto.ultima,
           produto: produto.nome,
@@ -182,6 +201,15 @@
 
       tx.oncomplete = () => { listar(); listarHistorico(); e.target.reset(); };
     });
+
+    // Excluir Produto
+    function excluirProduto(id) {
+      if (confirm("Deseja realmente excluir este produto?")) {
+        const tx = db.transaction("produtos", "readwrite");
+        tx.objectStore("produtos").delete(id);
+        tx.oncomplete = () => { atualizarSelects(); listar(); };
+      }
+    }
 
     // Atualizar Selects
     function atualizarSelects() {
@@ -230,6 +258,7 @@
               <td>${p.seguro}</td>
               <td>${p.ultima}</td>
               <td>${p.operador}</td>
+              <td><button class="excluir" onclick="excluirProduto(${p.id})">Excluir</button></td>
             </tr>`;
           cursor.continue();
         }
