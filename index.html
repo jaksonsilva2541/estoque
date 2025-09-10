@@ -2,52 +2,34 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <title>Controle de Estoque Local</title>
+  <title>Controle de Estoque</title>
   <style>
-    body { font-family: Arial, sans-serif; margin: 20px; }
+    body { font-family: Arial, sans-serif; margin: 20px; background: #f9f9f9; }
     h2 { margin-top: 30px; }
-    input, button, select { margin: 5px; padding: 5px; }
-    table { border-collapse: collapse; width: 100%; margin-top: 20px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; background: white; }
     th, td { border: 1px solid #ccc; padding: 8px; text-align: center; }
-    td.editavel { cursor: pointer; }
-    button.excluir { background: #e53935; color: #fff; border: none; padding: 4px 8px; cursor: pointer; border-radius: 5px; }
-    button.excluir:hover { background: #b71c1c; }
-    .verde { background: #c8e6c9; color: #256029; font-weight: bold; }
-    .laranja { background: #ffe0b2; color: #e65100; font-weight: bold; }
-    .vermelho { background: #ffcdd2; color: #b71c1c; font-weight: bold; }
+    th { background: #eee; }
+    .verde { background: #c8f7c5; }
+    .laranja { background: #ffe5b4; }
+    .vermelho { background: #f7c5c5; }
+    input, select, button { margin: 5px; padding: 5px; }
   </style>
 </head>
 <body>
-  <h1>Sistema de Estoque</h1>
+  <h1>📦 Sistema de Estoque</h1>
 
-  <!-- Cadastro de Produtos -->
   <h2>Cadastro de Produto</h2>
-  <form id="cadastroProdutoForm">
-    <input type="text" id="nomeProduto" placeholder="Nome do Produto" required>
-    <input type="number" id="mediaMensal" placeholder="Qtd média/mês" required>
-    <button type="submit">Cadastrar Produto</button>
-  </form>
+  <input type="text" id="nomeProduto" placeholder="Nome do produto">
+  <input type="number" id="quantidadeProduto" placeholder="Quantidade inicial">
+  <input type="number" id="mediaMensal" placeholder="Média mensal">
+  <select id="operadorCadastro">
+    <option value="">--Operador--</option>
+    <option value="jaime">Jaime</option>
+    <option value="fulano">Fulano</option>
+  </select>
+  <button onclick="cadastrarProduto()">Cadastrar</button>
 
-  <!-- Entrada de Estoque -->
-  <h2>Adicionar Quantidade</h2>
-  <form id="entradaForm">
-    <select id="entradaProduto"></select>
-    <input type="number" id="entradaQtd" placeholder="Quantidade" required>
-    <input type="text" id="operadorEntrada" placeholder="Operador" required>
-    <button type="submit">Adicionar</button>
-  </form>
-
-  <!-- Saída de Estoque -->
-  <h2>Retirada</h2>
-  <form id="saidaForm">
-    <select id="saidaProduto"></select>
-    <input type="number" id="saidaQtd" placeholder="Quantidade" required>
-    <input type="text" id="operadorSaida" placeholder="Operador" required>
-    <button type="submit">Retirar</button>
-  </form>
-
-  <!-- Lista -->
-  <h2>Estoque Atual</h2>
+  <h2>Estoque</h2>
   <table>
     <thead>
       <tr>
@@ -56,16 +38,26 @@
         <th>Quantidade</th>
         <th>Média/mês</th>
         <th>Seguro (20%)</th>
-        <th>Última Movimentação</th>
         <th>Operador</th>
         <th>Ações</th>
       </tr>
     </thead>
-    <tbody id="lista"></tbody>
+    <tbody id="listaProdutos"></tbody>
   </table>
 
-  <!-- Histórico -->
-  <h2>Histórico de Movimentações</h2>
+  <h2>Movimentos</h2>
+  <div>
+    <input type="date" id="filtroData">
+    <input type="text" id="filtroProduto" placeholder="Produto">
+    <select id="filtroOperador">
+      <option value="">--Operador--</option>
+      <option value="jaime">Jaime</option>
+      <option value="fulano">Fulano</option>
+    </select>
+    <button onclick="aplicarFiltro()">Filtrar</button>
+    <button onclick="gerarPDF()">Gerar PDF</button>
+  </div>
+
   <table>
     <thead>
       <tr>
@@ -76,300 +68,268 @@
         <th>Operador</th>
       </tr>
     </thead>
-    <tbody id="historico"></tbody>
+    <tbody id="listaMovimentos"></tbody>
   </table>
 
-  <script>
-    let db;
-    const request = indexedDB.open("EstoqueDB", 8);
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+  let db;
+  let movimentosFiltrados = [];
+  const operadoresSenha = { jaime: "9197", fulano: "1234" };
 
-    request.onupgradeneeded = e => {
-      db = e.target.result;
-      if (!db.objectStoreNames.contains("produtos")) {
-        db.createObjectStore("produtos", { keyPath: "id", autoIncrement: true });
-      }
-      if (!db.objectStoreNames.contains("movimentos")) {
-        db.createObjectStore("movimentos", { keyPath: "id", autoIncrement: true });
-      }
-    };
-
-    request.onsuccess = e => {
-      db = e.target.result;
-      atualizarSelects();
-      listar();
-      listarHistorico();
-    };
-
-    // Operadores autorizados
-    const operadoresSenha = {
-      "jaime": "9197",
-      "fulano": "1234"
-    };
-
-    // Cadastro de Produto
-    document.getElementById("cadastroProdutoForm").addEventListener("submit", e => {
-      e.preventDefault();
-      const nome = document.getElementById("nomeProduto").value.trim();
-      const mediaMensal = parseInt(document.getElementById("mediaMensal").value);
-      const seguro = mediaMensal * 0.2;
-
-      const tx = db.transaction("produtos", "readonly");
-      const store = tx.objectStore("produtos");
-      let duplicado = false;
-
-      store.openCursor().onsuccess = ev => {
-        const cursor = ev.target.result;
-        if (cursor) {
-          if (cursor.value.nome.toLowerCase() === nome.toLowerCase()) {
-            duplicado = true;
-          }
-          cursor.continue();
-        } else {
-          if (duplicado) {
-            alert("⚠️ Produto já cadastrado!");
-          } else {
-            const tx2 = db.transaction("produtos", "readwrite");
-            tx2.objectStore("produtos").add({ 
-              nome, 
-              quantidade: 0, 
-              mediaMensal, 
-              seguro, 
-              ultima: "-", 
-              operador: "-" 
-            });
-            tx2.oncomplete = () => {
-              atualizarSelects();
-              listar();
-              e.target.reset();
-            };
-          }
-        }
-      };
-    });
-
-    // Entrada de Estoque
-    document.getElementById("entradaForm").addEventListener("submit", e => {
-      e.preventDefault();
-      const id = parseInt(document.getElementById("entradaProduto").value);
-      const qtd = parseInt(document.getElementById("entradaQtd").value);
-      const operador = document.getElementById("operadorEntrada").value;
-
-      const tx = db.transaction(["produtos", "movimentos"], "readwrite");
-      const store = tx.objectStore("produtos");
-      const req = store.get(id);
-
-      req.onsuccess = () => {
-        const produto = req.result;
-        produto.quantidade += qtd;
-        produto.seguro = produto.mediaMensal * 0.2;
-        produto.ultima = new Date().toLocaleString("pt-BR");
-        produto.operador = operador;
-        store.put(produto);
-
-        tx.objectStore("movimentos").add({
-          data: produto.ultima,
-          produto: produto.nome,
-          tipo: "Entrada",
-          quantidade: qtd,
-          operador
-        });
-      };
-
-      tx.oncomplete = () => { listar(); listarHistorico(); e.target.reset(); };
-    });
-
-    // Saída de Estoque
-    document.getElementById("saidaForm").addEventListener("submit", e => {
-      e.preventDefault();
-      const id = parseInt(document.getElementById("saidaProduto").value);
-      const qtd = parseInt(document.getElementById("saidaQtd").value);
-      const operador = document.getElementById("operadorSaida").value;
-
-      const tx = db.transaction(["produtos", "movimentos"], "readwrite");
-      const store = tx.objectStore("produtos");
-      const req = store.get(id);
-
-      req.onsuccess = () => {
-        const produto = req.result;
-        produto.quantidade = Math.max(0, produto.quantidade - qtd);
-        produto.seguro = produto.mediaMensal * 0.2;
-        produto.ultima = new Date().toLocaleString("pt-BR");
-        produto.operador = operador;
-        store.put(produto);
-
-        tx.objectStore("movimentos").add({
-          data: produto.ultima,
-          produto: produto.nome,
-          tipo: "Saída",
-          quantidade: qtd,
-          operador
-        });
-      };
-
-      tx.oncomplete = () => { listar(); listarHistorico(); e.target.reset(); };
-    });
-
-    // Excluir Produto
-    function excluirProduto(id) {
-      if (confirm("Deseja realmente excluir este produto?")) {
-        const tx = db.transaction("produtos", "readwrite");
-        tx.objectStore("produtos").delete(id);
-        tx.oncomplete = () => { atualizarSelects(); listar(); };
-      }
+  // Inicializar DB
+  const request = indexedDB.open("estoqueDB", 1);
+  request.onupgradeneeded = e => {
+    db = e.target.result;
+    if (!db.objectStoreNames.contains("produtos")) {
+      db.createObjectStore("produtos", { keyPath: "id", autoIncrement: true });
     }
+    if (!db.objectStoreNames.contains("movimentos")) {
+      db.createObjectStore("movimentos", { keyPath: "id", autoIncrement: true });
+    }
+  };
+  request.onsuccess = e => { db = e.target.result; listar(); listarMovimentos(); };
 
-    // Editar célula com duplo clique
-    function editarCelula(td, campo, id, valorAntigo) {
-      const input = document.createElement("input");
-      input.type = (campo === "quantidade" || campo === "mediaMensal") ? "number" : "text";
-      input.value = valorAntigo;
-      input.style.width = "90%";
+  // Cadastro de produto
+  function cadastrarProduto() {
+    const nome = document.getElementById("nomeProduto").value.trim();
+    const qtd = parseInt(document.getElementById("quantidadeProduto").value) || 0;
+    const media = parseInt(document.getElementById("mediaMensal").value) || 0;
+    const operador = document.getElementById("operadorCadastro").value;
 
-      td.innerHTML = "";
-      td.appendChild(input);
-      input.focus();
+    if (!nome || !operador) { alert("Preencha todos os campos!"); return; }
 
-      input.addEventListener("blur", () => autenticarEdicao(td, campo, id, valorAntigo, input.value));
-      input.addEventListener("keydown", e => {
-        if (e.key === "Enter") input.blur();
+    const tx = db.transaction("produtos", "readonly");
+    tx.objectStore("produtos").getAll().onsuccess = e => {
+      if (e.target.result.some(p => p.nome.toLowerCase() === nome.toLowerCase())) {
+        alert("❌ Produto já cadastrado!");
+        return;
+      }
+      const seguro = media * 0.2;
+      const tx2 = db.transaction(["produtos","movimentos"], "readwrite");
+      tx2.objectStore("produtos").add({ nome, quantidade: qtd, mediaMensal: media, seguro, operador });
+      tx2.objectStore("movimentos").add({
+        data: new Date().toLocaleString("pt-BR"),
+        produto: nome,
+        tipo: "Cadastro",
+        quantidade: qtd,
+        operador
       });
-    }
+      tx2.oncomplete = () => { listar(); listarMovimentos(); limparCampos(); };
+    };
+  }
 
-    // Autenticação
-    function autenticarEdicao(td, campo, id, valorAntigo, novoValor) {
-      if (novoValor === valorAntigo) {
-        td.innerHTML = valorAntigo;
-        return;
+  function limparCampos() {
+    document.getElementById("nomeProduto").value = "";
+    document.getElementById("quantidadeProduto").value = "";
+    document.getElementById("mediaMensal").value = "";
+    document.getElementById("operadorCadastro").value = "";
+  }
+
+  // Listagem de produtos
+  function listar() {
+    const tbody = document.getElementById("listaProdutos");
+    tbody.innerHTML = "";
+    const tx = db.transaction("produtos", "readonly");
+    tx.objectStore("produtos").getAll().onsuccess = e => {
+      e.target.result.forEach(produto => {
+        const tr = document.createElement("tr");
+        const classe = produto.quantidade <= produto.seguro
+          ? "vermelho"
+          : produto.quantidade <= produto.seguro * 2
+            ? "laranja"
+            : "verde";
+
+        tr.innerHTML = `
+          <td>${produto.id}</td>
+          <td ondblclick="editarCelula(this,'nome',${produto.id},'${produto.nome}')">${produto.nome}</td>
+          <td class="${classe}" ondblclick="editarCelula(this,'quantidade',${produto.id},${produto.quantidade})">${produto.quantidade}</td>
+          <td ondblclick="editarCelula(this,'mediaMensal',${produto.id},${produto.mediaMensal})">${produto.mediaMensal}</td>
+          <td>${produto.seguro}</td>
+          <td ondblclick="editarCelula(this,'operador',${produto.id},'${produto.operador}')">${produto.operador}</td>
+          <td>
+            <button onclick="movimentar(${produto.id},'entrada')">➕</button>
+            <button onclick="movimentar(${produto.id},'saida')">➖</button>
+            <button onclick="excluirProduto(${produto.id})">🗑️</button>
+          </td>`;
+        tbody.appendChild(tr);
+      });
+    };
+  }
+
+  // Listagem de movimentos
+  function listarMovimentos() {
+    const tbody = document.getElementById("listaMovimentos");
+    tbody.innerHTML = "";
+    const tx = db.transaction("movimentos", "readonly");
+    tx.objectStore("movimentos").getAll().onsuccess = e => {
+      movimentosFiltrados = e.target.result;
+      movimentosFiltrados.slice().reverse().forEach(mov => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${mov.data}</td>
+          <td>${mov.produto}</td>
+          <td>${mov.tipo}</td>
+          <td>${mov.quantidade}</td>
+          <td>${mov.operador}</td>`;
+        tbody.appendChild(tr);
+      });
+    };
+  }
+
+  // Movimentação de estoque
+  function movimentar(id, tipo) {
+    const qtd = parseInt(prompt("Quantidade:"));
+    const operador = prompt("Operador (jaime/fulano):");
+    if (!qtd || !operador) return;
+    const senha = prompt("Senha:");
+    if (senha !== operadoresSenha[operador]) { alert("❌ Senha incorreta"); return; }
+
+    const tx = db.transaction(["produtos","movimentos"], "readwrite");
+    const store = tx.objectStore("produtos");
+    store.get(id).onsuccess = e => {
+      const produto = e.target.result;
+      if (tipo === "entrada") produto.quantidade += qtd;
+      else if (tipo === "saida") {
+        if (produto.quantidade < qtd) { alert("❌ Estoque insuficiente"); return; }
+        produto.quantidade -= qtd;
       }
+      store.put(produto);
+      tx.objectStore("movimentos").add({
+        data: new Date().toLocaleString("pt-BR"),
+        produto: produto.nome,
+        tipo: tipo === "entrada" ? "Entrada" : "Saída",
+        quantidade: qtd,
+        operador
+      });
+    };
+    tx.oncomplete = () => { listar(); listarMovimentos(); };
+  }
 
-      const operador = prompt("Digite o nome do operador para confirmar:");
-      if (!operador || !operadoresSenha[operador.toLowerCase()]) {
-        alert("❌ Operador não autorizado!");
-        td.innerHTML = valorAntigo;
-        return;
+  // Excluir produto
+  function excluirProduto(id) {
+    if (!confirm("Excluir produto?")) return;
+    const tx = db.transaction(["produtos","movimentos"], "readwrite");
+    const store = tx.objectStore("produtos");
+    store.get(id).onsuccess = e => {
+      const produto = e.target.result;
+      tx.objectStore("movimentos").add({
+        data: new Date().toLocaleString("pt-BR"),
+        produto: produto.nome,
+        tipo: "Exclusão",
+        quantidade: "-",
+        operador: produto.operador
+      });
+    };
+    store.delete(id);
+    tx.oncomplete = () => { listar(); listarMovimentos(); };
+  }
+
+  // Edição de célula
+  function editarCelula(td, campo, id, valorAntigo) {
+    const input = document.createElement("input");
+    input.type = (campo === "quantidade" || campo === "mediaMensal") ? "number" : "text";
+    input.value = valorAntigo;
+    td.innerHTML = "";
+    td.appendChild(input);
+    input.focus();
+
+    input.addEventListener("blur", () => autenticarEdicao(td, campo, id, valorAntigo, input.value));
+    input.addEventListener("keydown", e => { if (e.key === "Enter") input.blur(); });
+  }
+
+  function autenticarEdicao(td, campo, id, valorAntigo, novoValor) {
+    if (novoValor == valorAntigo) { td.innerHTML = valorAntigo; return; }
+
+    const operador = prompt("Operador (jaime/fulano):");
+    if (!operador || !operadoresSenha[operador]) { alert("❌ Operador inválido"); td.innerHTML = valorAntigo; return; }
+
+    const senha = prompt(`Senha do operador ${operador}:`);
+    if (senha !== operadoresSenha[operador]) { alert("❌ Senha incorreta"); td.innerHTML = valorAntigo; return; }
+
+    salvarEdicao(td, campo, id, novoValor, operador);
+  }
+
+  function salvarEdicao(td, campo, id, novoValor, operador) {
+    const tx = db.transaction(["produtos","movimentos"], "readwrite");
+    const store = tx.objectStore("produtos");
+    store.get(id).onsuccess = e => {
+      const produto = e.target.result;
+      const valorAntigo = produto[campo];
+      if (campo === "quantidade" || campo === "mediaMensal") {
+        produto[campo] = parseInt(novoValor) || 0;
+      } else {
+        produto[campo] = novoValor.trim();
       }
+      if (campo === "mediaMensal") produto.seguro = produto.mediaMensal * 0.2;
+      produto.operador = operador;
+      store.put(produto);
+      tx.objectStore("movimentos").add({
+        data: new Date().toLocaleString("pt-BR"),
+        produto: produto.nome,
+        tipo: "Edição",
+        quantidade: campo === "quantidade" ? novoValor : "-",
+        operador: `${operador} (editou ${campo}: ${valorAntigo} → ${novoValor})`
+      });
+    };
+    tx.oncomplete = () => listar();
+  }
 
-      const senha = prompt(`Digite a senha do operador ${operador}:`);
-      if (senha !== operadoresSenha[operador.toLowerCase()]) {
-        alert("❌ Senha incorreta!");
-        td.innerHTML = valorAntigo;
-        return;
-      }
+  // Filtros
+  function aplicarFiltro() {
+    const dataFiltro = document.getElementById("filtroData").value;
+    const produtoFiltro = document.getElementById("filtroProduto").value.toLowerCase();
+    const operadorFiltro = document.getElementById("filtroOperador").value.toLowerCase();
 
-      salvarEdicao(td, campo, id, novoValor, operador);
+    const tbody = document.getElementById("listaMovimentos");
+    tbody.innerHTML = "";
+
+    const tx = db.transaction("movimentos", "readonly");
+    tx.objectStore("movimentos").getAll().onsuccess = e => {
+      movimentosFiltrados = e.target.result.filter(mov => {
+        const dataOk = !dataFiltro || mov.data.startsWith(dataFiltro.split("-").reverse().join("/"));
+        const produtoOk = !produtoFiltro || mov.produto.toLowerCase().includes(produtoFiltro);
+        const operadorOk = !operadorFiltro || mov.operador.toLowerCase().includes(operadorFiltro);
+        return dataOk && produtoOk && operadorOk;
+      });
+
+      movimentosFiltrados.slice().reverse().forEach(mov => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${mov.data}</td>
+          <td>${mov.produto}</td>
+          <td>${mov.tipo}</td>
+          <td>${mov.quantidade}</td>
+          <td>${mov.operador}</td>`;
+        tbody.appendChild(tr);
+      });
+    };
+  }
+
+  // Exportar PDF
+  function gerarPDF() {
+    if (movimentosFiltrados.length === 0) {
+      alert("Nenhum movimento para exportar!");
+      return;
     }
 
-    // Salvar edição
-    function salvarEdicao(td, campo, id, novoValor, operador) {
-      const tx = db.transaction(["produtos", "movimentos"], "readwrite");
-      const store = tx.objectStore("produtos");
-      const req = store.get(id);
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
 
-      req.onsuccess = () => {
-        const produto = req.result;
-        const valorAntigo = produto[campo];
+    doc.setFontSize(14);
+    doc.text("Relatório de Movimentos", 14, 20);
 
-        if (campo === "quantidade" || campo === "mediaMensal") {
-          produto[campo] = parseInt(novoValor) || 0;
-        } else {
-          produto[campo] = novoValor.trim();
-        }
+    doc.autoTable({
+      head: [["Data/Hora", "Produto", "Tipo", "Quantidade", "Operador"]],
+      body: movimentosFiltrados.map(mov => [mov.data, mov.produto, mov.tipo, mov.quantidade, mov.operador]),
+      startY: 30,
+      theme: "grid"
+    });
 
-        if (campo === "mediaMensal") {
-          produto.seguro = produto.mediaMensal * 0.2;
-        }
-
-        produto.operador = operador;
-        store.put(produto);
-
-        tx.objectStore("movimentos").add({
-          data: new Date().toLocaleString("pt-BR"),
-          produto: produto.nome,
-          tipo: "Edição",
-          quantidade: campo === "quantidade" ? novoValor : "-",
-          operador: operador + ` (editou ${campo}: ${valorAntigo} → ${novoValor})`
-        });
-      };
-
-      tx.oncomplete = () => listar();
-    }
-
-    // Atualizar selects
-    function atualizarSelects() {
-      const entradaSelect = document.getElementById("entradaProduto");
-      const saidaSelect = document.getElementById("saidaProduto");
-      entradaSelect.innerHTML = "";
-      saidaSelect.innerHTML = "";
-
-      const tx = db.transaction("produtos", "readonly");
-      const store = tx.objectStore("produtos");
-      store.openCursor().onsuccess = e => {
-        const cursor = e.target.result;
-        if (cursor) {
-          const opt = `<option value="${cursor.value.id}">${cursor.value.id} - ${cursor.value.nome}</option>`;
-          entradaSelect.innerHTML += opt;
-          saidaSelect.innerHTML += opt;
-          cursor.continue();
-        }
-      };
-    }
-
-    // Listar Estoque
-    function listar() {
-      const tbody = document.getElementById("lista");
-      tbody.innerHTML = "";
-      const tx = db.transaction("produtos", "readonly");
-      const store = tx.objectStore("produtos");
-      store.openCursor().onsuccess = e => {
-        const cursor = e.target.result;
-        if (cursor) {
-          const p = cursor.value;
-
-          let classe = "verde";
-          if (p.quantidade < p.seguro) {
-            classe = "vermelho";
-          } else if (p.quantidade < p.seguro * 2) {
-            classe = "laranja";
-          }
-
-          tbody.innerHTML += `
-            <tr>
-              <td>${p.id}</td>
-              <td class="editavel" ondblclick="editarCelula(this, 'nome', ${p.id}, '${p.nome}')">${p.nome}</td>
-              <td class="editavel ${classe}" ondblclick="editarCelula(this, 'quantidade', ${p.id}, '${p.quantidade}')">${p.quantidade}</td>
-              <td class="editavel" ondblclick="editarCelula(this, 'mediaMensal', ${p.id}, '${p.mediaMensal}')">${p.mediaMensal}</td>
-              <td>${p.seguro}</td>
-              <td>${p.ultima}</td>
-              <td class="editavel" ondblclick="editarCelula(this, 'operador', ${p.id}, '${p.operador}')">${p.operador}</td>
-              <td><button class="excluir" onclick="excluirProduto(${p.id})">Excluir</button></td>
-            </tr>`;
-          cursor.continue();
-        }
-      };
-    }
-
-    // Listar Histórico
-    function listarHistorico() {
-      const tbody = document.getElementById("historico");
-      tbody.innerHTML = "";
-      const tx = db.transaction("movimentos", "readonly");
-      const store = tx.objectStore("movimentos");
-      store.openCursor(null, "prev").onsuccess = e => {
-        const cursor = e.target.result;
-        if (cursor) {
-          const m = cursor.value;
-          tbody.innerHTML += `
-            <tr>
-              <td>${m.data}</td>
-              <td>${m.produto}</td>
-              <td>${m.tipo}</td>
-              <td>${m.quantidade}</td>
-              <td>${m.operador}</td>
-            </tr>`;
-          cursor.continue();
-        }
-      };
-    }
-  </script>
+    doc.save("movimentos.pdf");
+  }
+</script>
+<!-- Biblioteca para tabela no PDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
 </body>
 </html>
