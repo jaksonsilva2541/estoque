@@ -54,6 +54,14 @@
       <option value="jaime">Jaime</option>
       <option value="fulano">Fulano</option>
     </select>
+    <select id="filtroTipo">
+      <option value="">--Tipo--</option>
+      <option value="Cadastro">Cadastro</option>
+      <option value="Entrada">Entrada</option>
+      <option value="Saída">Saída</option>
+      <option value="Exclusão">Exclusão</option>
+      <option value="Edição">Edição</option>
+    </select>
     <button onclick="aplicarFiltro()">Filtrar</button>
     <button onclick="gerarPDF()">Gerar PDF</button>
   </div>
@@ -65,6 +73,7 @@
         <th>Produto</th>
         <th>Tipo</th>
         <th>Quantidade</th>
+        <th>Solicitante/Fornecedor</th>
         <th>Operador</th>
       </tr>
     </thead>
@@ -72,13 +81,14 @@
   </table>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
 <script>
   let db;
   let movimentosFiltrados = [];
   const operadoresSenha = { jaime: "9197", fulano: "1234" };
 
   // Inicializar DB
-  const request = indexedDB.open("estoqueDB", 1);
+  const request = indexedDB.open("estoqueDB", 2);
   request.onupgradeneeded = e => {
     db = e.target.result;
     if (!db.objectStoreNames.contains("produtos")) {
@@ -113,7 +123,8 @@
         produto: nome,
         tipo: "Cadastro",
         quantidade: qtd,
-        operador
+        operador,
+        extra: "-"
       });
       tx2.oncomplete = () => { listar(); listarMovimentos(); limparCampos(); };
     };
@@ -171,6 +182,7 @@
           <td>${mov.produto}</td>
           <td>${mov.tipo}</td>
           <td>${mov.quantidade}</td>
+          <td>${mov.extra || "-"}</td>
           <td>${mov.operador}</td>`;
         tbody.appendChild(tr);
       });
@@ -184,6 +196,13 @@
     if (!qtd || !operador) return;
     const senha = prompt("Senha:");
     if (senha !== operadoresSenha[operador]) { alert("❌ Senha incorreta"); return; }
+
+    let extra = "-";
+    if (tipo === "entrada") {
+      extra = prompt("Responsável/Fornecedor:");
+    } else if (tipo === "saida") {
+      extra = prompt("Solicitante:");
+    }
 
     const tx = db.transaction(["produtos","movimentos"], "readwrite");
     const store = tx.objectStore("produtos");
@@ -200,7 +219,8 @@
         produto: produto.nome,
         tipo: tipo === "entrada" ? "Entrada" : "Saída",
         quantidade: qtd,
-        operador
+        operador,
+        extra
       });
     };
     tx.oncomplete = () => { listar(); listarMovimentos(); };
@@ -218,7 +238,8 @@
         produto: produto.nome,
         tipo: "Exclusão",
         quantidade: "-",
-        operador: produto.operador
+        operador: produto.operador,
+        extra: "-"
       });
     };
     store.delete(id);
@@ -269,7 +290,8 @@
         produto: produto.nome,
         tipo: "Edição",
         quantidade: campo === "quantidade" ? novoValor : "-",
-        operador: `${operador} (editou ${campo}: ${valorAntigo} → ${novoValor})`
+        operador,
+        extra: `${campo}: ${valorAntigo} → ${novoValor}`
       });
     };
     tx.oncomplete = () => listar();
@@ -280,6 +302,7 @@
     const dataFiltro = document.getElementById("filtroData").value;
     const produtoFiltro = document.getElementById("filtroProduto").value.toLowerCase();
     const operadorFiltro = document.getElementById("filtroOperador").value.toLowerCase();
+    const tipoFiltro = document.getElementById("filtroTipo").value;
 
     const tbody = document.getElementById("listaMovimentos");
     tbody.innerHTML = "";
@@ -290,7 +313,8 @@
         const dataOk = !dataFiltro || mov.data.startsWith(dataFiltro.split("-").reverse().join("/"));
         const produtoOk = !produtoFiltro || mov.produto.toLowerCase().includes(produtoFiltro);
         const operadorOk = !operadorFiltro || mov.operador.toLowerCase().includes(operadorFiltro);
-        return dataOk && produtoOk && operadorOk;
+        const tipoOk = !tipoFiltro || mov.tipo === tipoFiltro;
+        return dataOk && produtoOk && operadorOk && tipoOk;
       });
 
       movimentosFiltrados.slice().reverse().forEach(mov => {
@@ -300,6 +324,7 @@
           <td>${mov.produto}</td>
           <td>${mov.tipo}</td>
           <td>${mov.quantidade}</td>
+          <td>${mov.extra || "-"}</td>
           <td>${mov.operador}</td>`;
         tbody.appendChild(tr);
       });
@@ -307,29 +332,48 @@
   }
 
   // Exportar PDF
-  function gerarPDF() {
-    if (movimentosFiltrados.length === 0) {
-      alert("Nenhum movimento para exportar!");
-      return;
-    }
-
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF();
-
-    doc.setFontSize(14);
-    doc.text("Relatório de Movimentos", 14, 20);
-
-    doc.autoTable({
-      head: [["Data/Hora", "Produto", "Tipo", "Quantidade", "Operador"]],
-      body: movimentosFiltrados.map(mov => [mov.data, mov.produto, mov.tipo, mov.quantidade, mov.operador]),
-      startY: 30,
-      theme: "grid"
-    });
-
-    doc.save("movimentos.pdf");
+function gerarPDF() {
+  if (movimentosFiltrados.length === 0) {
+    alert("Nenhum movimento para exportar!");
+    return;
   }
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+
+  doc.setFontSize(14);
+  doc.text("Relatório de Movimentos", 14, 20);
+
+  doc.autoTable({
+    head: [["Data/Hora", "Produto", "Tipo", "Quantidade", "Solicitante/Fornecedor", "Operador"]],
+    body: movimentosFiltrados.map(mov => [
+      mov.data,
+      mov.produto,
+      mov.tipo,
+      mov.quantidade,
+      mov.extra || "-",
+      mov.operador
+    ]),
+    startY: 30,
+    theme: "grid"
+  });
+
+  // Espaço para assinatura
+  let finalY = doc.lastAutoTable.finalY + 30;
+
+  // Linhas de assinatura
+  doc.line(20, finalY, 90, finalY);   // Solicitante/Fornecedor
+  doc.line(120, finalY, 190, finalY); // Operador
+
+  // Texto das assinaturas (fonte menor)
+  doc.setFontSize(10);
+  doc.text("Solicitante/Fornecedor", 25, finalY + 7);
+  doc.text("Operador", 145, finalY + 7);
+
+  doc.save("movimentos.pdf");
+}
+
+
 </script>
-<!-- Biblioteca para tabela no PDF -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
 </body>
 </html>
