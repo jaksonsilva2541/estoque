@@ -9,6 +9,9 @@
     input, button, select { margin: 5px; padding: 5px; }
     table { border-collapse: collapse; width: 100%; margin-top: 20px; }
     th, td { border: 1px solid #ccc; padding: 8px; text-align: center; }
+    .verde { background: #c8e6c9; color: #256029; font-weight: bold; }
+    .laranja { background: #ffe0b2; color: #e65100; font-weight: bold; }
+    .vermelho { background: #ffcdd2; color: #b71c1c; font-weight: bold; }
   </style>
 </head>
 <body>
@@ -59,7 +62,7 @@
 
   <script>
     let db;
-    const request = indexedDB.open("EstoqueDB", 3);
+    const request = indexedDB.open("EstoqueDB", 4);
 
     request.onupgradeneeded = e => {
       db = e.target.result;
@@ -111,7 +114,7 @@
       req.onsuccess = () => {
         const produto = req.result;
         produto.quantidade += qtd;
-        produto.seguro = produto.mediaMensal * 0.2; // seguro fixo baseado na média
+        produto.seguro = produto.mediaMensal * 0.2;
         produto.ultima = new Date().toLocaleString("pt-BR");
         produto.operador = operador;
         store.put(produto);
@@ -134,7 +137,7 @@
       req.onsuccess = () => {
         const produto = req.result;
         produto.quantidade = Math.max(0, produto.quantidade - qtd);
-        produto.seguro = produto.mediaMensal * 0.2; // seguro fixo baseado na média
+        produto.seguro = produto.mediaMensal * 0.2;
         produto.ultima = new Date().toLocaleString("pt-BR");
         produto.operador = operador;
         store.put(produto);
@@ -163,7 +166,7 @@
       };
     }
 
-    // Listar
+    // Listar com cores
     function listar() {
       const tbody = document.getElementById("lista");
       tbody.innerHTML = "";
@@ -173,11 +176,20 @@
         const cursor = e.target.result;
         if (cursor) {
           const p = cursor.value;
+
+          // Define a classe de cor com base no estoque vs seguro
+          let classe = "verde";
+          if (p.quantidade < p.seguro) {
+            classe = "vermelho";
+          } else if (p.quantidade < p.seguro * 2) {
+            classe = "laranja";
+          }
+
           tbody.innerHTML += `
             <tr>
               <td>${p.id}</td>
               <td>${p.nome}</td>
-              <td>${p.quantidade}</td>
+              <td class="${classe}">${p.quantidade}</td>
               <td>${p.mediaMensal}</td>
               <td>${p.seguro}</td>
               <td>${p.ultima}</td>
