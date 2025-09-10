@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Controle de Estoque Local</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    h2 { margin-top: 30px; }
+    input, button, select { margin: 5px; padding: 5px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 20px; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: center; }
+  </style>
+</head>
+<body>
+  <h1>Sistema de Estoque</h1>
+
+  <!-- Cadastro de Produtos -->
+  <h2>Cadastro de Produto</h2>
+  <form id="cadastroProdutoForm">
+    <input type="text" id="nomeProduto" placeholder="Nome do Produto" required>
+    <button type="submit">Cadastrar Produto</button>
+  </form>
+
+  <!-- Entrada de Estoque -->
+  <h2>Adicionar Quantidade</h2>
+  <form id="entradaForm">
+    <select id="entradaProduto"></select>
+    <input type="number" id="entradaQtd" placeholder="Quantidade" required>
+    <input type="text" id="operadorEntrada" placeholder="Operador" required>
+    <button type="submit">Adicionar</button>
+  </form>
+
+  <!-- Saída de Estoque -->
+  <h2>Retirada</h2>
+  <form id="saidaForm">
+    <select id="saidaProduto"></select>
+    <input type="number" id="saidaQtd" placeholder="Quantidade" required>
+    <input type="text" id="operadorSaida" placeholder="Operador" required>
+    <button type="submit">Retirar</button>
+  </form>
+
+  <!-- Lista -->
+  <h2>Estoque Atual</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Produto</th>
+        <th>Quantidade</th>
+        <th>Seguro (20%)</th>
+        <th>Última Movimentação</th>
+        <th>Operador</th>
+      </tr>
+    </thead>
+    <tbody id="lista"></tbody>
+  </table>
+
+  <script>
+    let db;
+    const request = indexedDB.open("EstoqueDB", 2);
+
+    request.onupgradeneeded = e => {
+      db = e.target.result;
+      if (!db.objectStoreNames.contains("produtos")) {
+        db.createObjectStore("produtos", { keyPath: "id", autoIncrement: true });
+      }
+    };
+
+    request.onsuccess = e => {
+      db = e.target.result;
+      atualizarSelects();
+      listar();
+    };
+
+    // Cadastro de Produto
+    document.getElementById("cadastroProdutoForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const nome = document.getElementById("nomeProduto").value;
+      const tx = db.transaction("produtos", "readwrite");
+      tx.objectStore("produtos").add({ nome, quantidade: 0, seguro: 0, ultima: "-", operador: "-" });
+      tx.oncomplete = () => {
+        atualizarSelects();
+        listar();
+        e.target.reset();
+      };
+    });
+
+    // Entrada de Estoque
+    document.getElementById("entradaForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const id = parseInt(document.getElementById("entradaProduto").value);
+      const qtd = parseInt(document.getElementById("entradaQtd").value);
+      const operador = document.getElementById("operadorEntrada").value;
+
+      const tx = db.transaction("produtos", "readwrite");
+      const store = tx.objectStore("produtos");
+      const req = store.get(id);
+
+      req.onsuccess = () => {
+        const produto = req.result;
+        produto.quantidade += qtd;
+        produto.seguro = produto.quantidade * 0.2;
+        produto.ultima = new Date().toLocaleString("pt-BR");
+        produto.operador = operador;
+        store.put(produto);
+      };
+
+      tx.oncomplete = () => { listar(); e.target.reset(); };
+    });
+
+    // Saída de Estoque
+    document.getElementById("saidaForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const id = parseInt(document.getElementById("saidaProduto").value);
+      const qtd = parseInt(document.getElementById("saidaQtd").value);
+      const operador = document.getElementById("operadorSaida").value;
+
+      const tx = db.transaction("produtos", "readwrite");
+      const store = tx.objectStore("produtos");
+      const req = store.get(id);
+
+      req.onsuccess = () => {
+        const produto = req.result;
+        produto.quantidade = Math.max(0, produto.quantidade - qtd); // nunca negativo
+        produto.seguro = produto.quantidade * 0.2;
+        produto.ultima = new Date().toLocaleString("pt-BR");
+        produto.operador = operador;
+        store.put(produto);
+      };
+
+      tx.oncomplete = () => { listar(); e.target.reset(); };
+    });
+
+    // Atualizar Selects
+    function atualizarSelects() {
+      const entradaSelect = document.getElementById("entradaProduto");
+      const saidaSelect = document.getElementById("saidaProduto");
+      entradaSelect.innerHTML = "";
+      saidaSelect.innerHTML = "";
+
+      const tx = db.transaction("produtos", "readonly");
+      const store = tx.objectStore("produtos");
+      store.openCursor().onsuccess = e => {
+        const cursor = e.target.result;
+        if (cursor) {
+          const opt = `<option value="${cursor.value.id}">${cursor.value.id} - ${cursor.value.nome}</option>`;
+          entradaSelect.innerHTML += opt;
+          saidaSelect.innerHTML += opt;
+          cursor.continue();
+        }
+      };
+    }
+
+    // Listar
+    function listar() {
+      const tbody = document.getElementById("lista");
+      tbody.innerHTML = "";
+      const tx = db.transaction("produtos", "readonly");
+      const store = tx.objectStore("produtos");
+      store.openCursor().onsuccess = e => {
+        const cursor = e.target.result;
+        if (cursor) {
+          const p = cursor.value;
+          tbody.innerHTML += `
+            <tr>
+              <td>${p.id}</td>
+              <td>${p.nome}</td>
+              <td>${p.quantidade}</td>
+              <td>${p.seguro}</td>
+              <td>${p.ultima}</td>
+              <td>${p.operador}</td>
+            </tr>`;
+          cursor.continue();
+        }
+      };
+    }
+  </script>
+</body>
+</html>
