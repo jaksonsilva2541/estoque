@@ -60,14 +60,32 @@
     <tbody id="lista"></tbody>
   </table>
 
+  <!-- Histórico -->
+  <h2>Histórico de Movimentações</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Data/Hora</th>
+        <th>Produto</th>
+        <th>Tipo</th>
+        <th>Quantidade</th>
+        <th>Operador</th>
+      </tr>
+    </thead>
+    <tbody id="historico"></tbody>
+  </table>
+
   <script>
     let db;
-    const request = indexedDB.open("EstoqueDB", 4);
+    const request = indexedDB.open("EstoqueDB", 5);
 
     request.onupgradeneeded = e => {
       db = e.target.result;
       if (!db.objectStoreNames.contains("produtos")) {
         db.createObjectStore("produtos", { keyPath: "id", autoIncrement: true });
+      }
+      if (!db.objectStoreNames.contains("movimentos")) {
+        db.createObjectStore("movimentos", { keyPath: "id", autoIncrement: true });
       }
     };
 
@@ -75,6 +93,7 @@
       db = e.target.result;
       atualizarSelects();
       listar();
+      listarHistorico();
     };
 
     // Cadastro de Produto
@@ -107,7 +126,7 @@
       const qtd = parseInt(document.getElementById("entradaQtd").value);
       const operador = document.getElementById("operadorEntrada").value;
 
-      const tx = db.transaction("produtos", "readwrite");
+      const tx = db.transaction(["produtos", "movimentos"], "readwrite");
       const store = tx.objectStore("produtos");
       const req = store.get(id);
 
@@ -118,9 +137,18 @@
         produto.ultima = new Date().toLocaleString("pt-BR");
         produto.operador = operador;
         store.put(produto);
+
+        // salva no histórico
+        tx.objectStore("movimentos").add({
+          data: produto.ultima,
+          produto: produto.nome,
+          tipo: "Entrada",
+          quantidade: qtd,
+          operador
+        });
       };
 
-      tx.oncomplete = () => { listar(); e.target.reset(); };
+      tx.oncomplete = () => { listar(); listarHistorico(); e.target.reset(); };
     });
 
     // Saída de Estoque
@@ -130,7 +158,7 @@
       const qtd = parseInt(document.getElementById("saidaQtd").value);
       const operador = document.getElementById("operadorSaida").value;
 
-      const tx = db.transaction("produtos", "readwrite");
+      const tx = db.transaction(["produtos", "movimentos"], "readwrite");
       const store = tx.objectStore("produtos");
       const req = store.get(id);
 
@@ -141,9 +169,18 @@
         produto.ultima = new Date().toLocaleString("pt-BR");
         produto.operador = operador;
         store.put(produto);
+
+        // salva no histórico
+        tx.objectStore("movimentos").add({
+          data: produto.ultima,
+          produto: produto.nome,
+          tipo: "Saída",
+          quantidade: qtd,
+          operador
+        });
       };
 
-      tx.oncomplete = () => { listar(); e.target.reset(); };
+      tx.oncomplete = () => { listar(); listarHistorico(); e.target.reset(); };
     });
 
     // Atualizar Selects
@@ -166,7 +203,7 @@
       };
     }
 
-    // Listar com cores
+    // Listar Estoque
     function listar() {
       const tbody = document.getElementById("lista");
       tbody.innerHTML = "";
@@ -177,7 +214,6 @@
         if (cursor) {
           const p = cursor.value;
 
-          // Define a classe de cor com base no estoque vs seguro
           let classe = "verde";
           if (p.quantidade < p.seguro) {
             classe = "vermelho";
@@ -194,6 +230,29 @@
               <td>${p.seguro}</td>
               <td>${p.ultima}</td>
               <td>${p.operador}</td>
+            </tr>`;
+          cursor.continue();
+        }
+      };
+    }
+
+    // Listar Histórico
+    function listarHistorico() {
+      const tbody = document.getElementById("historico");
+      tbody.innerHTML = "";
+      const tx = db.transaction("movimentos", "readonly");
+      const store = tx.objectStore("movimentos");
+      store.openCursor(null, "prev").onsuccess = e => {
+        const cursor = e.target.result;
+        if (cursor) {
+          const m = cursor.value;
+          tbody.innerHTML += `
+            <tr>
+              <td>${m.data}</td>
+              <td>${m.produto}</td>
+              <td>${m.tipo}</td>
+              <td>${m.quantidade}</td>
+              <td>${m.operador}</td>
             </tr>`;
           cursor.continue();
         }
